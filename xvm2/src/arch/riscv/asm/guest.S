@@ -366,7 +366,8 @@ _save_vector:
     csrr  t4, vl
     sd    t4, {guest_vl}(a0)
 
-    /* Dump the register file in four groups of eight. */
+    /* Dump the register file in four groups of eight (whole-reg stores obey vstart). */
+    csrwi  vstart, 0
     addi   t3, a0, {guest_v0}
     vs8r.v v0, (t3)
     addi   t3, a0, {guest_v8}
@@ -399,15 +400,12 @@ _restore_vector:
     ld     t2, ({guest_vtype})(a0)
     vsetvl t0,t1,t2
 
-    /* Reload vstart. */
-    ld     t0, ({guest_vstart})(a0)
-    csrw   vstart, t0
-
     /* Reload vcsr. */
     ld     t0, ({guest_vcsr})(a0)
     csrw   vcsr, t0
 
-    /* Reload the register file in four groups of eight. */
+    /* Reload the register file in four groups of eight with vstart=0. */
+    csrwi  vstart, 0
     addi   t3, a0, {guest_v0}
     vl8r.v v0, (t3)
     addi   t3, a0, {guest_v8}
@@ -416,6 +414,10 @@ _restore_vector:
     vl8r.v v16, (t3)
     addi   t3, a0, {guest_v24}
     vl8r.v v24, (t3)
+
+    /* Reload vstart after vl8r.v so loads start at byte 0 and vstart is preserved. */
+    ld     t0, ({guest_vstart})(a0)
+    csrw   vstart, t0
 
     /* Put the original sstatus back. */
     csrw  sstatus, t5
